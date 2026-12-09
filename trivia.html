@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#111827">
+    <title>Play | Trivia Quest</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+</head>
+<body data-page="game">
+    <div class="page-shell">
+        <header class="site-header">
+            <a class="brand" href="index.html" aria-label="Trivia Quest home">
+                <span class="brand-mark" aria-hidden="true">Q</span>
+                <span>Trivia <strong>Quest</strong></span>
+            </a>
+            <nav class="site-nav" aria-label="Main navigation">
+                <a href="index.html">Welcome</a>
+                <a class="active" href="trivia.html" aria-current="page">Play</a>
+                <a href="scoreboard.html">Stats</a>
+            </nav>
+        </header>
+
+        <main class="game-main">
+            <section id="quiz-loading" class="panel loading-panel" role="status" aria-live="polite">
+                <span class="loading-spinner" aria-hidden="true"></span>
+                <h1>Loading your questions</h1>
+                <p>Getting your trivia round ready…</p>
+            </section>
+
+            <section id="quiz-error" class="panel message-panel" role="alert" hidden>
+                <span class="message-icon error-icon" aria-hidden="true">!</span>
+                <h1>We couldn't load this game</h1>
+                <p id="quiz-error-message">Please return to the welcome page and try again.</p>
+                <a class="button button-primary" href="index.html">Back to setup</a>
+            </section>
+
+            <section id="quiz-content" class="panel quiz-panel" aria-labelledby="question-text" hidden>
+                <div class="quiz-topline">
+                    <a class="back-link" href="index.html">← Leave game</a>
+                    <span class="score-pill">Score <strong id="current-score">0</strong></span>
+                </div>
+
+                <div class="progress-block">
+                    <div class="progress-labels">
+                        <span id="question-count">Question 1 of 20</span>
+                        <span id="progress-percent">0%</span>
+                    </div>
+                    <div class="progress-track" id="question-progress" role="progressbar" aria-label="Quiz progress" aria-valuemin="0" aria-valuemax="20" aria-valuenow="0">
+                        <span id="progress-fill"></span>
+                    </div>
+                </div>
+
+                <div class="question-meta">
+                    <span id="question-category">General Knowledge</span>
+                    <span id="question-difficulty">Medium</span>
+                </div>
+                <h1 id="question-text" tabindex="-1">Question text</h1>
+                <p class="answer-prompt">Choose your answer</p>
+
+                <div class="answer-grid" role="group" aria-label="Choose true or false">
+                    <button class="answer-button" type="button" data-answer="True">
+                        <span class="answer-symbol" aria-hidden="true">✓</span>
+                        True
+                    </button>
+                    <button class="answer-button" type="button" data-answer="False">
+                        <span class="answer-symbol answer-symbol-false" aria-hidden="true">×</span>
+                        False
+                    </button>
+                </div>
+
+                <div id="answer-feedback" class="answer-feedback" role="status" aria-live="polite" hidden></div>
+                <div class="quiz-actions">
+                    <button class="button button-primary" id="next-question" type="button" hidden>Next question <span aria-hidden="true">→</span></button>
+                </div>
+            </section>
+        </main>
+
+        <footer class="site-footer">
+            <span>Trivia Quest</span>
+            <a href="scoreboard.html">View your stats</a>
+        </footer>
+    </div>
+    <noscript><p class="noscript-message">Enable JavaScript to play Trivia Quest.</p></noscript>
+</body>
+</html>
