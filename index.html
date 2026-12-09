@@ -3,9 +3,68 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Trivia App</title>
+    <meta name="theme-color" content="#111827">
+    <title>Welcome | Trivia Quest</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
 </head>
-<body>
+<body data-page="setup">
+    <div class="page-shell">
+        <header class="site-header">
+            <a class="brand" href="index.html" aria-label="Trivia Quest home">
+                <span class="brand-mark" aria-hidden="true">Q</span>
+                <span>Trivia <strong>Quest</strong></span>
+            </a>
+            <nav class="site-nav" aria-label="Main navigation">
+                <a class="active" href="index.html" aria-current="page">Welcome</a>
+                <a href="trivia.html">Play</a>
+                <a href="scoreboard.html">Stats</a>
+            </nav>
+        </header>
 
+        <main class="welcome-layout">
+            <section class="welcome-copy">
+                <p class="eyebrow"><span class="eyebrow-dot"></span> Your next brain break starts here</p>
+                <h1>Ready to put your <span class="text-accent">knowledge</span> to the test?</h1>
+                <p class="intro-copy">Take a quick round of true-or-false trivia. Trust your instincts, learn something new, and see how you did.</p>
+                <form id="setup-form">
+                    <button class="button button-primary button-large" id="start-button" type="submit">
+                        Start the quiz <span aria-hidden="true">→</span>
+                    </button>
+                </form>
+                <p id="setup-message" class="notice" role="status" aria-live="polite" hidden></p>
+            </section>
+
+            <aside class="setup-card" aria-label="Quiz details">
+                <div class="card-topline">
+                    <span class="card-icon" aria-hidden="true">✦</span>
+                    <span class="eyebrow">Today's challenge</span>
+                </div>
+                <h2>One round. Twenty questions.</h2>
+                <p>Made for curious minds and quick breaks.</p>
+                <div class="detail-list">
+                    <div class="detail-row">
+                        <span class="detail-icon" aria-hidden="true">#</span>
+                        <span><strong>20</strong><small>questions</small></span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-icon" aria-hidden="true">◉</span>
+                        <span><strong>General knowledge</strong><small>medium difficulty</small></span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-icon" aria-hidden="true">✓</span>
+                        <span><strong>True or false</strong><small>go with your gut</small></span>
+                    </div>
+                </div>
+                <div class="card-footnote"><span aria-hidden="true">↗</span> Your results are saved in this browser.</div>
+            </aside>
+        </main>
+
+        <footer class="site-footer">
+            <span>Trivia Quest</span>
+            <span>Powered by Open Trivia Database</span>
+        </footer>
+    </div>
+    <noscript><p class="noscript-message">Enable JavaScript to play Trivia Quest.</p></noscript>
 </body>
 </html>
