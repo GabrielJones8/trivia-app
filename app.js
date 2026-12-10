@@ -1,5 +1,5 @@
 (() => {
-    const API_URL = "https://opentdb.com/api.php?amount=20&category=9&difficulty=medium&type=boolean";
+    const API_URL = "https://opentdb.com/api.php";
     const STATS_KEY = "trivia-quest.stats.v1";
     const ACTIVE_GAME_KEY = "trivia-quest.active-game.v1";
 
@@ -48,6 +48,8 @@
 
         const button = document.getElementById("start-button");
         const message = document.getElementById("setup-message");
+        const category = document.getElementById("category");
+        const questionCount = document.getElementById("question-count");
         const originalLabel = button.textContent.trim();
         button.disabled = true;
         button.textContent = "Loading questions…";
@@ -56,7 +58,13 @@
         showNotice(message, "Connecting to Open Trivia Database…", false);
 
         try {
-            const response = await fetch(API_URL);
+            const query = new URLSearchParams({
+                amount: questionCount.value,
+                category: category.value,
+                difficulty: "medium",
+                type: "boolean"
+            });
+            const response = await fetch(`${API_URL}?${query.toString()}`);
             if (!response.ok) {
                 throw new Error(`The trivia service returned HTTP ${response.status}.`);
             }
@@ -393,6 +401,18 @@
 
     const page = document.body.dataset.page;
     if (page === "setup") {
+        const categorySelect = document.getElementById("category");
+        const selectedCategory = document.getElementById("selected-category");
+        const questionCountSelect = document.getElementById("question-count");
+        const selectedQuestionCount = document.getElementById("selected-question-count");
+        const challengeHeading = document.getElementById("challenge-heading");
+        categorySelect.addEventListener("change", () => {
+            selectedCategory.textContent = categorySelect.options[categorySelect.selectedIndex].text;
+        });
+        questionCountSelect.addEventListener("change", () => {
+            selectedQuestionCount.textContent = questionCountSelect.value;
+            challengeHeading.textContent = `One round. ${questionCountSelect.value} questions.`;
+        });
         document.getElementById("setup-form").addEventListener("submit", startGame);
     } else if (page === "game") {
         initGame();

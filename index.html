@@ -28,6 +28,44 @@
                 <h1>Ready to put your <span class="text-accent">knowledge</span> to the test?</h1>
                 <p class="intro-copy">Take a quick round of true-or-false trivia. Trust your instincts, learn something new, and see how you did.</p>
                 <form id="setup-form">
+                    <div class="category-picker">
+                        <label for="category">Choose a category</label>
+                        <select id="category" name="category">
+                            <option value="9">General Knowledge</option>
+                            <option value="10">Books</option>
+                            <option value="11">Film</option>
+                            <option value="12">Music</option>
+                            <option value="13">Musicals &amp; Theatres</option>
+                            <option value="14">Television</option>
+                            <option value="15">Video Games</option>
+                            <option value="16">Board Games</option>
+                            <option value="17">Science &amp; Nature</option>
+                            <option value="18">Computers</option>
+                            <option value="19">Mathematics</option>
+                            <option value="20">Mythology</option>
+                            <option value="21">Sports</option>
+                            <option value="22">Geography</option>
+                            <option value="23">History</option>
+                            <option value="24">Politics</option>
+                            <option value="25">Art</option>
+                            <option value="26">Celebrities</option>
+                            <option value="27">Animals</option>
+                            <option value="28">Vehicles</option>
+                            <option value="29">Comics</option>
+                            <option value="30">Gadgets</option>
+                            <option value="31">Japanese Anime &amp; Manga</option>
+                            <option value="32">Cartoons &amp; Animations</option>
+                        </select>
+                    </div>
+                    <div class="category-picker">
+                        <label for="question-count">Number of questions</label>
+                        <select id="question-count" name="question-count">
+                            <option value="5">5 questions</option>
+                            <option value="10">10 questions</option>
+                            <option value="15">15 questions</option>
+                            <option value="20" selected>20 questions</option>
+                        </select>
+                    </div>
                     <button class="button button-primary button-large" id="start-button" type="submit">
                         Start the quiz <span aria-hidden="true">→</span>
                     </button>
@@ -40,16 +78,16 @@
                     <span class="card-icon" aria-hidden="true">✦</span>
                     <span class="eyebrow">Today's challenge</span>
                 </div>
-                <h2>One round. Twenty questions.</h2>
+                <h2 id="challenge-heading">One round. 20 questions.</h2>
                 <p>Made for curious minds and quick breaks.</p>
                 <div class="detail-list">
                     <div class="detail-row">
                         <span class="detail-icon" aria-hidden="true">#</span>
-                        <span><strong>20</strong><small>questions</small></span>
+                        <span><strong id="selected-question-count">20</strong><small>questions</small></span>
                     </div>
                     <div class="detail-row">
                         <span class="detail-icon" aria-hidden="true">◉</span>
-                        <span><strong>General knowledge</strong><small>medium difficulty</small></span>
+                        <span><strong id="selected-category">General Knowledge</strong><small>medium difficulty</small></span>
                     </div>
                     <div class="detail-row">
                         <span class="detail-icon" aria-hidden="true">✓</span>
