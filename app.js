@@ -2,6 +2,44 @@
     const API_URL = "https://opentdb.com/api.php";
     const STATS_KEY = "trivia-quest.stats.v1";
     const ACTIVE_GAME_KEY = "trivia-quest.active-game.v1";
+    const QUESTION_COUNTS = [5, 10, 15, 20];
+    const QUESTION_COUNTS_DESCENDING = [...QUESTION_COUNTS].reverse();
+    const API_REQUEST_INTERVAL_MS = 5000;
+    const API_ERRORS = {
+        1: "There aren't enough questions available right now.",
+        2: "The trivia request was not accepted.",
+        3: "The trivia service could not find a session.",
+        4: "The trivia session has run out of questions.",
+        5: "The trivia service is busy. Wait a few seconds and try again."
+    };
+    const categoryAvailability = new Map();
+    let availabilityRequestId = 0;
+    let triviaRequestQueue = Promise.resolve();
+    let lastTriviaRequestAt = 0;
+
+    function requestTrivia(query, isCurrent) {
+        const request = triviaRequestQueue.then(async () => {
+            const waitTime = Math.max(
+                0,
+                API_REQUEST_INTERVAL_MS - (Date.now() - lastTriviaRequestAt)
+            );
+            if (waitTime > 0) {
+                await new Promise((resolve) => window.setTimeout(resolve, waitTime));
+            }
+            if (isCurrent && !isCurrent()) {
+                return null;
+            }
+
+            lastTriviaRequestAt = Date.now();
+            return fetch(`${API_URL}?${query.toString()}`);
+        });
+        triviaRequestQueue = request.then(() => undefined, () => undefined);
+        return request;
+    }
+
+    function getApiError(responseCode) {
+        return API_ERRORS[responseCode] || "The trivia service returned an unexpected response.";
+    }
 
     function decodeHtml(value) {
         const documentFromText = new DOMParser().parseFromString(value, "text/html");
@@ -43,6 +81,120 @@
         element.hidden = false;
     }
 
+    async function checkCategoryAvailability(categoryId) {
+        const requestId = ++availabilityRequestId;
+        const questionCount = document.getElementById("question-count");
+        const startButton = document.getElementById("start-button");
+        const message = document.getElementById("setup-message");
+        const categorySelect = document.getElementById("category");
+        const categoryName = categorySelect.options[categorySelect.selectedIndex].text;
+        const isCurrent = () => requestId === availabilityRequestId;
+        const cachedAvailability = categoryAvailability.get(categoryId);
+
+        questionCount.disabled = true;
+        startButton.disabled = true;
+        showNotice(message, `Checking available question amounts for ${categoryName}…`, false);
+
+        if (cachedAvailability) {
+            applyCategoryAvailability(cachedAvailability, categoryName);
+            return;
+        }
+
+        Array.from(questionCount.options).forEach((option) => {
+            option.disabled = false;
+            option.textContent = `${option.value} questions`;
+        });
+
+        const availableCounts = new Set();
+        try {
+            for (const amount of QUESTION_COUNTS_DESCENDING) {
+                if (!isCurrent()) {
+                    return;
+                }
+
+                showNotice(message, `Checking whether ${amount} questions are available for ${categoryName}…`, false);
+                const query = new URLSearchParams({
+                    amount: String(amount),
+                    category: categoryId,
+                    difficulty: "medium",
+                    type: "boolean"
+                });
+                const response = await requestTrivia(query, isCurrent);
+                if (!response) {
+                    return;
+                }
+                if (!response.ok) {
+                    throw new Error(`The trivia service returned HTTP ${response.status}.`);
+                }
+
+                const payload = await response.json();
+                if (payload.response_code === 1) {
+                    continue;
+                }
+                if (payload.response_code !== 0) {
+                    throw new Error(getApiError(payload.response_code));
+                }
+                if (!Array.isArray(payload.results) || payload.results.length < amount) {
+                    throw new Error("The trivia service returned an incomplete availability result.");
+                }
+
+                QUESTION_COUNTS
+                    .filter((count) => count <= amount)
+                    .forEach((count) => availableCounts.add(count));
+                break;
+            }
+
+            if (!isCurrent()) {
+                return;
+            }
+            categoryAvailability.set(categoryId, availableCounts);
+            applyCategoryAvailability(availableCounts, categoryName);
+        } catch (error) {
+            if (!isCurrent()) {
+                return;
+            }
+            questionCount.disabled = false;
+            startButton.disabled = false;
+            const reason = error instanceof Error ? error.message : "Please try again.";
+            showNotice(
+                message,
+                `Couldn't check question availability. ${reason} You can still try starting the quiz.`,
+                true
+            );
+        }
+    }
+
+    function applyCategoryAvailability(availableCounts, categoryName) {
+        const questionCount = document.getElementById("question-count");
+        const startButton = document.getElementById("start-button");
+        const message = document.getElementById("setup-message");
+        const options = Array.from(questionCount.options);
+
+        options.forEach((option) => {
+            const isAvailable = availableCounts.has(Number(option.value));
+            option.disabled = !isAvailable;
+            option.textContent = `${option.value} questions${isAvailable ? "" : " (unavailable)"}`;
+        });
+
+        const selectedOption = options[questionCount.selectedIndex];
+        if (selectedOption && selectedOption.disabled && availableCounts.size > 0) {
+            questionCount.value = String(Math.max(...availableCounts));
+        }
+
+        questionCount.disabled = false;
+        startButton.disabled = availableCounts.size === 0;
+        if (availableCounts.size === 0) {
+            showNotice(message, `No matching questions are available for ${categoryName}. Choose another category.`, true);
+            return;
+        }
+
+        const disabledCounts = QUESTION_COUNTS.filter((count) => !availableCounts.has(count));
+        const unavailableMessage = disabledCounts.length > 0
+            ? ` Unavailable amounts (${disabledCounts.join(", ")}) are disabled.`
+            : "";
+        showNotice(message, `Question availability checked for ${categoryName}.${unavailableMessage}`, false);
+    }
+
     async function startGame(event) {
         event.preventDefault();
 
@@ -64,21 +216,14 @@
                 difficulty: "medium",
                 type: "boolean"
             });
-            const response = await fetch(`${API_URL}?${query.toString()}`);
+            const response = await requestTrivia(query);
             if (!response.ok) {
                 throw new Error(`The trivia service returned HTTP ${response.status}.`);
             }
 
             const payload = await response.json();
             if (payload.response_code !== 0) {
-                const errors = {
-                    1: "There aren't enough questions available right now.",
-                    2: "The trivia request was not accepted.",
-                    3: "The trivia service could not find a session.",
-                    4: "The trivia session has run out of questions.",
-                    5: "The trivia service is busy. Wait a few seconds and try again."
-                };
-                throw new Error(errors[payload.response_code] || "The trivia service returned an unexpected response.");
+                throw new Error(getApiError(payload.response_code));
             }
             if (!Array.isArray(payload.results) || payload.results.length === 0) {
                 throw new Error("The trivia service returned no questions.");
@@ -408,12 +553,14 @@
         const challengeHeading = document.getElementById("challenge-heading");
         categorySelect.addEventListener("change", () => {
             selectedCategory.textContent = categorySelect.options[categorySelect.selectedIndex].text;
+            checkCategoryAvailability(categorySelect.value);
         });
         questionCountSelect.addEventListener("change", () => {
             selectedQuestionCount.textContent = questionCountSelect.value;
             challengeHeading.textContent = `One round. ${questionCountSelect.value} questions.`;
         });
         document.getElementById("setup-form").addEventListener("submit", startGame);
+        checkCategoryAvailability(categorySelect.value);
     } else if (page === "game") {
         initGame();
     } else if (page === "stats") {
