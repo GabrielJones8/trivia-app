@@ -425,6 +425,19 @@
         }).format(date);
     }
 
+    function formatDuration(seconds) {
+        if (!Number.isInteger(seconds) || seconds < 0) {
+            return "Duration unavailable";
+        }
+
+        const minutes = Math.floor(seconds / 60);
+        const remainingSeconds = seconds % 60;
+        if (minutes === 0) {
+            return `${remainingSeconds}s`;
+        }
+        return `${minutes}m ${remainingSeconds}s`;
+    }
+
     function initStats() {
         const dashboard = document.getElementById("stats-dashboard");
         const error = document.getElementById("stats-error");
@@ -473,15 +486,18 @@
                 const details = document.createElement("div");
                 const title = document.createElement("strong");
                 const time = document.createElement("time");
+                const duration = document.createElement("small");
                 const score = document.createElement("span");
 
                 title.textContent = `Round ${games.length - index}`;
                 time.dateTime = game.completedAt;
                 time.textContent = formatDate(game.completedAt);
+                duration.className = "game-duration";
+                duration.textContent = `Time: ${formatDuration(game.durationSeconds)}`;
                 score.className = "game-score";
                 score.textContent = `${game.score} / ${game.total}`;
 
-                details.append(title, time);
+                details.append(title, time, duration);
                 item.append(details, score);
                 history.append(item);
             });

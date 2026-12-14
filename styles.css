@@ -739,6 +739,13 @@ p {
     font-size: 11px;
 }
 
+.game-duration {
+    display: block;
+    margin-top: 4px;
+    color: var(--color-muted);
+    font-size: 11px;
+}
+
 .game-score {
     color: var(--color-accent);
     font-size: 14px;
