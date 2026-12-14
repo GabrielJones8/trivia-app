@@ -190,7 +190,8 @@ p {
     text-transform: uppercase;
 }
 
-.category-picker select {
+.category-picker select,
+.category-picker input {
     min-height: 50px;
     width: 100%;
     padding: 0 42px 0 15px;
@@ -202,9 +203,19 @@ p {
     cursor: pointer;
 }
 
-.category-picker select:focus {
+.category-picker input {
+    padding-right: 15px;
+}
+
+.category-picker select:focus,
+.category-picker input:focus {
     border-color: var(--color-accent);
     outline: 3px solid rgba(164, 240, 207, 0.12);
+}
+
+.category-picker select:disabled {
+    cursor: wait;
+    opacity: 0.65;
 }
 
 .button {

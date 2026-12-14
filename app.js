@@ -1,9 +1,8 @@
 (() => {
     const API_URL = "https://opentdb.com/api.php";
+    const CATEGORY_API_URL = "https://opentdb.com/api_category.php";
     const STATS_KEY = "trivia-quest.stats.v1";
     const ACTIVE_GAME_KEY = "trivia-quest.active-game.v1";
-    const QUESTION_COUNTS = [5, 10, 15, 20];
-    const QUESTION_COUNTS_DESCENDING = [...QUESTION_COUNTS].reverse();
     const API_REQUEST_INTERVAL_MS = 5000;
     const API_ERRORS = {
         1: "There aren't enough questions available right now.",
@@ -12,8 +11,6 @@
         4: "The trivia session has run out of questions.",
         5: "The trivia service is busy. Wait a few seconds and try again."
     };
-    const categoryAvailability = new Map();
-    let availabilityRequestId = 0;
     let triviaRequestQueue = Promise.resolve();
     let lastTriviaRequestAt = 0;
 
@@ -81,118 +78,53 @@
         element.hidden = false;
     }
 
-    async function checkCategoryAvailability(categoryId) {
-        const requestId = ++availabilityRequestId;
-        const questionCount = document.getElementById("question-count");
-        const startButton = document.getElementById("start-button");
-        const message = document.getElementById("setup-message");
+    async function loadCategories() {
         const categorySelect = document.getElementById("category");
-        const categoryName = categorySelect.options[categorySelect.selectedIndex].text;
-        const isCurrent = () => requestId === availabilityRequestId;
-        const cachedAvailability = categoryAvailability.get(categoryId);
-
-        questionCount.disabled = true;
-        startButton.disabled = true;
-        showNotice(message, `Checking available question amounts for ${categoryName}…`, false);
-
-        if (cachedAvailability) {
-            applyCategoryAvailability(cachedAvailability, categoryName);
-            return;
-        }
-
-        Array.from(questionCount.options).forEach((option) => {
-            option.disabled = false;
-            option.textContent = `${option.value} questions`;
-        });
-
-        const availableCounts = new Set();
-        try {
-            for (const amount of QUESTION_COUNTS_DESCENDING) {
-                if (!isCurrent()) {
-                    return;
-                }
-
-                showNotice(message, `Checking whether ${amount} questions are available for ${categoryName}…`, false);
-                const query = new URLSearchParams({
-                    amount: String(amount),
-                    category: categoryId,
-                    difficulty: "medium",
-                    type: "boolean"
-                });
-                const response = await requestTrivia(query, isCurrent);
-                if (!response) {
-                    return;
-                }
-                if (!response.ok) {
-                    throw new Error(`The trivia service returned HTTP ${response.status}.`);
-                }
-
-                const payload = await response.json();
-                if (payload.response_code === 1) {
-                    continue;
-                }
-                if (payload.response_code !== 0) {
-                    throw new Error(getApiError(payload.response_code));
-                }
-                if (!Array.isArray(payload.results) || payload.results.length < amount) {
-                    throw new Error("The trivia service returned an incomplete availability result.");
-                }
-
-                QUESTION_COUNTS
-                    .filter((count) => count <= amount)
-                    .forEach((count) => availableCounts.add(count));
-                break;
-            }
-
-            if (!isCurrent()) {
-                return;
-            }
-            categoryAvailability.set(categoryId, availableCounts);
-            applyCategoryAvailability(availableCounts, categoryName);
-        } catch (error) {
-            if (!isCurrent()) {
-                return;
-            }
-            questionCount.disabled = false;
-            startButton.disabled = false;
-            const reason = error instanceof Error ? error.message : "Please try again.";
-            showNotice(
-                message,
-                `Couldn't check question availability. ${reason} You can still try starting the quiz.`,
-                true
-            );
-        }
-    }
-
-    function applyCategoryAvailability(availableCounts, categoryName) {
-        const questionCount = document.getElementById("question-count");
         const startButton = document.getElementById("start-button");
         const message = document.getElementById("setup-message");
-        const options = Array.from(questionCount.options);
+        const selectedCategory = document.getElementById("selected-category");
+        showNotice(message, "Loading categories from Open Trivia Database…", false);
 
-        options.forEach((option) => {
-            const isAvailable = availableCounts.has(Number(option.value));
-            option.disabled = !isAvailable;
-            option.textContent = `${option.value} questions${isAvailable ? "" : " (unavailable)"}`;
-        });
+        try {
+            const response = await fetch(CATEGORY_API_URL);
+            if (!response.ok) {
+                throw new Error(`The category service returned HTTP ${response.status}.`);
+            }
 
-        const selectedOption = options[questionCount.selectedIndex];
-        if (selectedOption && selectedOption.disabled && availableCounts.size > 0) {
-            questionCount.value = String(Math.max(...availableCounts));
+            const payload = await response.json();
+            if (
+                !Array.isArray(payload.trivia_categories)
+                || payload.trivia_categories.length === 0
+                || payload.trivia_categories.some((category) => (
+                    !category
+                    || !Number.isInteger(category.id)
+                    || typeof category.name !== "string"
+                ))
+            ) {
+                throw new Error("The category service returned an invalid category list.");
+            }
+
+            const options = payload.trivia_categories
+                .slice()
+                .sort((first, second) => first.name.localeCompare(second.name))
+                .map((category) => {
+                    const option = document.createElement("option");
+                    option.value = String(category.id);
+                    option.textContent = decodeHtml(category.name);
+                    return option;
+                });
+            categorySelect.replaceChildren(...options);
+            if (options.some((option) => option.value === "9")) {
+                categorySelect.value = "9";
+            }
+            categorySelect.disabled = false;
+            startButton.disabled = false;
+            selectedCategory.textContent = categorySelect.options[categorySelect.selectedIndex].text;
+            message.hidden = true;
+        } catch (error) {
+            const reason = error instanceof Error ? error.message : "Please try again.";
+            showNotice(message, `Couldn't load categories. ${reason}`, true);
         }
-
-        questionCount.disabled = false;
-        startButton.disabled = availableCounts.size === 0;
-        if (availableCounts.size === 0) {
-            showNotice(message, `No matching questions are available for ${categoryName}. Choose another category.`, true);
-            return;
-        }
-
-        const disabledCounts = QUESTION_COUNTS.filter((count) => !availableCounts.has(count));
-        const unavailableMessage = disabledCounts.length > 0
-            ? ` Unavailable amounts (${disabledCounts.join(", ")}) are disabled.`
-            : "";
-        showNotice(message, `Question availability checked for ${categoryName}.${unavailableMessage}`, false);
     }
 
     async function startGame(event) {
@@ -202,6 +134,8 @@
         const message = document.getElementById("setup-message");
         const category = document.getElementById("category");
         const questionCount = document.getElementById("question-count");
+        const difficulty = document.getElementById("difficulty");
+        const questionType = document.getElementById("question-type");
         const originalLabel = button.textContent.trim();
         button.disabled = true;
         button.textContent = "Loading questions…";
@@ -213,9 +147,11 @@
             const query = new URLSearchParams({
                 amount: questionCount.value,
                 category: category.value,
-                difficulty: "medium",
-                type: "boolean"
+                difficulty: difficulty.value
             });
+            if (questionType.value) {
+                query.set("type", questionType.value);
+            }
             const response = await requestTrivia(query);
             if (!response.ok) {
                 throw new Error(`The trivia service returned HTTP ${response.status}.`);
@@ -225,19 +161,34 @@
             if (payload.response_code !== 0) {
                 throw new Error(getApiError(payload.response_code));
             }
-            if (!Array.isArray(payload.results) || payload.results.length === 0) {
-                throw new Error("The trivia service returned no questions.");
+            if (!Array.isArray(payload.results) || payload.results.length !== Number(questionCount.value)) {
+                throw new Error("The trivia service returned an unexpected number of questions.");
             }
 
             const questions = payload.results.map((item) => {
-                if (typeof item.question !== "string" || !["True", "False"].includes(item.correct_answer)) {
+                if (
+                    typeof item.question !== "string"
+                    || typeof item.correct_answer !== "string"
+                    || !Array.isArray(item.incorrect_answers)
+                    || item.incorrect_answers.some((answer) => typeof answer !== "string")
+                ) {
                     throw new Error("The trivia service returned a question in an unsupported format.");
+                }
+                const correctAnswer = decodeHtml(item.correct_answer);
+                const answerOptions = item.incorrect_answers
+                    .map(decodeHtml)
+                    .concat(correctAnswer);
+                for (let index = answerOptions.length - 1; index > 0; index -= 1) {
+                    const swapIndex = Math.floor(Math.random() * (index + 1));
+                    [answerOptions[index], answerOptions[swapIndex]] =
+                        [answerOptions[swapIndex], answerOptions[index]];
                 }
                 return {
                     question: decodeHtml(item.question),
-                    correctAnswer: item.correct_answer,
+                    correctAnswer,
+                    answerOptions,
                     category: decodeHtml(item.category || "General Knowledge"),
-                    difficulty: item.difficulty || "medium"
+                    difficulty: item.difficulty || difficulty.value
                 };
             });
 
@@ -277,7 +228,16 @@
             && game.questions.every((question) => (
                 question
                 && typeof question.question === "string"
-                && ["True", "False"].includes(question.correctAnswer)
+                && typeof question.correctAnswer === "string"
+                && (
+                    question.answerOptions === undefined
+                    || (
+                        Array.isArray(question.answerOptions)
+                        && question.answerOptions.length >= 2
+                        && question.answerOptions.every((answer) => typeof answer === "string")
+                        && question.answerOptions.includes(question.correctAnswer)
+                    )
+                )
             ));
 
         if (!valid) {
@@ -291,7 +251,7 @@
         const errorPanel = document.getElementById("quiz-error");
         const errorMessage = document.getElementById("quiz-error-message");
         const content = document.getElementById("quiz-content");
-        const buttons = Array.from(document.querySelectorAll(".answer-button"));
+        const answerOptions = document.getElementById("answer-options");
         const nextButton = document.getElementById("next-question");
         const feedback = document.getElementById("answer-feedback");
         const questionHeading = document.getElementById("question-text");
@@ -340,20 +300,24 @@
             document.getElementById("question-category").textContent = question.category;
             document.getElementById("question-difficulty").textContent = question.difficulty;
             questionHeading.textContent = question.question;
+            answerOptions.replaceChildren();
             feedback.hidden = !savedAnswer;
             nextButton.hidden = !savedAnswer;
 
-            buttons.forEach((button) => {
-                const answer = button.dataset.answer;
+            (question.answerOptions || ["True", "False"]).forEach((answer) => {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "answer-button";
+                button.dataset.answer = answer;
+                button.textContent = answer;
                 button.disabled = Boolean(savedAnswer);
-                button.classList.remove("is-correct", "is-incorrect");
                 button.setAttribute("aria-pressed", String(Boolean(savedAnswer && savedAnswer.answer === answer)));
-
                 if (savedAnswer && answer === question.correctAnswer) {
                     button.classList.add("is-correct");
                 } else if (savedAnswer && savedAnswer.answer === answer) {
                     button.classList.add("is-incorrect");
                 }
+                answerOptions.append(button);
             });
 
             if (savedAnswer) {
@@ -400,33 +364,32 @@
             }
         }
 
-        buttons.forEach((button) => {
-            button.addEventListener("click", () => {
-                if (game.answers[game.currentIndex]) {
-                    return;
-                }
+        answerOptions.addEventListener("click", (event) => {
+            const button = event.target.closest(".answer-button");
+            if (!button || !answerOptions.contains(button) || game.answers[game.currentIndex]) {
+                return;
+            }
 
-                const answer = button.dataset.answer;
-                const question = game.questions[game.currentIndex];
-                const updatedGame = {
-                    ...game,
-                    answers: [
-                        ...game.answers,
-                        {
-                            answer,
-                            isCorrect: answer === question.correctAnswer
-                        }
-                    ]
-                };
+            const answer = button.dataset.answer;
+            const question = game.questions[game.currentIndex];
+            const updatedGame = {
+                ...game,
+                answers: [
+                    ...game.answers,
+                    {
+                        answer,
+                        isCorrect: answer === question.correctAnswer
+                    }
+                ]
+            };
 
-                try {
-                    persistGame(updatedGame);
-                    game = updatedGame;
-                    renderQuestion(false);
-                } catch (error) {
-                    showGameError(error);
-                }
-            });
+            try {
+                persistGame(updatedGame);
+                game = updatedGame;
+                renderQuestion(false);
+            } catch (error) {
+                showGameError(error);
+            }
         });
 
         nextButton.addEventListener("click", () => {
@@ -551,16 +514,29 @@
         const questionCountSelect = document.getElementById("question-count");
         const selectedQuestionCount = document.getElementById("selected-question-count");
         const challengeHeading = document.getElementById("challenge-heading");
+        const difficultySelect = document.getElementById("difficulty");
+        const selectedDifficulty = document.getElementById("selected-difficulty");
+        const questionTypeSelect = document.getElementById("question-type");
+        const selectedQuestionType = document.getElementById("selected-question-type");
+
+        function updateSetupSummary() {
+            const amount = questionCountSelect.value || "0";
+            selectedQuestionCount.textContent = amount;
+            challengeHeading.textContent = `One round. ${amount} questions.`;
+            selectedDifficulty.textContent = `${difficultySelect.value} difficulty`;
+            selectedQuestionType.textContent =
+                questionTypeSelect.options[questionTypeSelect.selectedIndex].text;
+        }
+
         categorySelect.addEventListener("change", () => {
             selectedCategory.textContent = categorySelect.options[categorySelect.selectedIndex].text;
-            checkCategoryAvailability(categorySelect.value);
         });
-        questionCountSelect.addEventListener("change", () => {
-            selectedQuestionCount.textContent = questionCountSelect.value;
-            challengeHeading.textContent = `One round. ${questionCountSelect.value} questions.`;
-        });
+        questionCountSelect.addEventListener("input", updateSetupSummary);
+        difficultySelect.addEventListener("change", updateSetupSummary);
+        questionTypeSelect.addEventListener("change", updateSetupSummary);
         document.getElementById("setup-form").addEventListener("submit", startGame);
-        checkCategoryAvailability(categorySelect.value);
+        updateSetupSummary();
+        loadCategories();
     } else if (page === "game") {
         initGame();
     } else if (page === "stats") {

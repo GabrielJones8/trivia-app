@@ -59,16 +59,7 @@
                 <h1 id="question-text" tabindex="-1">Question text</h1>
                 <p class="answer-prompt">Choose your answer</p>
 
-                <div class="answer-grid" role="group" aria-label="Choose true or false">
-                    <button class="answer-button" type="button" data-answer="True">
-                        <span class="answer-symbol" aria-hidden="true">✓</span>
-                        True
-                    </button>
-                    <button class="answer-button" type="button" data-answer="False">
-                        <span class="answer-symbol answer-symbol-false" aria-hidden="true">×</span>
-                        False
-                    </button>
-                </div>
+                <div class="answer-grid" id="answer-options" role="group" aria-label="Choose your answer"></div>
 
                 <div id="answer-feedback" class="answer-feedback" role="status" aria-live="polite" hidden></div>
                 <div class="quiz-actions">
