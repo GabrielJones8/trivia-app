@@ -3,6 +3,7 @@
     const CATEGORY_API_URL = "https://opentdb.com/api_category.php";
     const STATS_KEY = "trivia-quest.stats.v1";
     const ACTIVE_GAME_KEY = "trivia-quest.active-game.v1";
+    const THEME_KEY = "trivia-quest.theme.v1";
     const API_REQUEST_INTERVAL_MS = 5000;
     const API_ERRORS = {
         1: "There aren't enough questions available right now.",
@@ -76,6 +77,51 @@
         element.textContent = message;
         element.classList.toggle("notice-error", isError);
         element.hidden = false;
+    }
+
+    function initThemeToggle() {
+        const toggle = document.getElementById("theme-toggle");
+        const root = document.documentElement;
+        let theme = "dark";
+
+        try {
+            const savedTheme = window.localStorage.getItem(THEME_KEY);
+            if (savedTheme === "light" || savedTheme === "dark") {
+                theme = savedTheme;
+            }
+        } catch (error) {
+            console.error("Could not load the saved theme preference.", error);
+        }
+
+        function applyTheme(nextTheme, savePreference) {
+            root.dataset.theme = nextTheme;
+            const lightTheme = nextTheme === "light";
+            toggle.textContent = lightTheme ? "Dark" : "Light";
+            toggle.setAttribute("aria-label", `Switch to ${lightTheme ? "dark" : "light"} theme`);
+            toggle.setAttribute("aria-pressed", String(lightTheme));
+
+            if (savePreference) {
+                try {
+                    window.localStorage.setItem(THEME_KEY, nextTheme);
+                } catch (error) {
+                    console.error("Could not save the theme preference.", error);
+                    const notice = document.getElementById("setup-message")
+                        || document.getElementById("stats-error");
+                    if (notice) {
+                        showNotice(
+                            notice,
+                            "Your theme changed, but the preference could not be saved in this browser.",
+                            true
+                        );
+                    }
+                }
+            }
+        }
+
+        toggle.addEventListener("click", () => {
+            applyTheme(root.dataset.theme === "light" ? "dark" : "light", true);
+        });
+        applyTheme(theme, false);
     }
 
     async function loadCategories() {
@@ -522,6 +568,8 @@
 
         render();
     }
+
+    initThemeToggle();
 
     const page = document.body.dataset.page;
     if (page === "setup") {
